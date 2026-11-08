@@ -93,3 +93,39 @@ def test_parser_has_subcommands():
     p = build_parser()
     for cmd in ("analyze", "fit", "estimate"):
         assert cmd in p._subparsers._group_actions[0].choices
+
+
+def test_flags_work_after_subcommand(convo_file, capsys):
+    main(["analyze", convo_file, "--budget", "1000", "--format", "json"])
+    after = json.loads(capsys.readouterr().out)
+    main(["--budget", "1000", "analyze", convo_file, "--format", "json"])
+    before = json.loads(capsys.readouterr().out)
+    assert after["total_budget"] == before["total_budget"] == 1000
+
+
+def test_top_level_flag_not_clobbered_by_subparser_default(convo_file, capsys):
+    main(["--budget", "1000", "--estimator", "heuristic", "analyze", convo_file, "--format", "json"])
+    info = json.loads(capsys.readouterr().out)
+    assert info["total_budget"] == 1000
+
+
+def test_readme_cli_examples_run(convo_file, tmp_path, capsys):
+    out, rep = str(tmp_path / "fitted.json"), str(tmp_path / "report.json")
+    examples = [
+        ["analyze", convo_file, "--budget", "128000"],
+        ["analyze", convo_file, "--format", "json", "--top", "20"],
+        ["fit", convo_file, "--out", out, "--report", rep, "--aggressive"],
+        ["--budget", "64000", "--budgets", "retrieved=0.6,history=0.2", "--strict", "fit", convo_file],
+        ["estimate", "some text"],
+    ]
+    for argv in examples:
+        assert main(argv) == 0, argv
+
+
+def test_version_flag(capsys):
+    from ctxfit import __version__
+
+    with pytest.raises(SystemExit) as exc:
+        main(["--version"])
+    assert exc.value.code == 0
+    assert __version__ in capsys.readouterr().out

@@ -78,6 +78,10 @@ ctxfit --budget 64000 --budgets retrieved=0.6,history=0.2 --strict fit convo.jso
 ctxfit estimate "some text"
 ```
 
+Shared options (`--budget`, `--budgets`, `--estimator`, `--flavor`, `--aggressive`,
+`--strict`) work before or after the `analyze` / `fit` subcommand. `ctxfit --version`
+prints the installed version.
+
 `convo.json` is a JSON array of message dicts (generic `{"role","content"}` or
 OpenAI-shaped; `--flavor` overrides auto-detection).
 

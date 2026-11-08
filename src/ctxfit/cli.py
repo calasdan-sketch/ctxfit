@@ -7,6 +7,7 @@ import json
 import sys
 from typing import Any
 
+from . import __version__
 from .budgets import Budget
 from .pipeline import FitPipeline
 
@@ -106,46 +107,63 @@ def cmd_estimate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _add_common(p: argparse.ArgumentParser, suppress: bool = False) -> None:
+    """Shared options. Subparser copies use SUPPRESS so a value given before
+    the subcommand is not clobbered by the subparser's default."""
+
+    def d(value: Any) -> Any:
+        return argparse.SUPPRESS if suppress else value
+
+    p.add_argument(
+        "--budget",
+        type=int,
+        default=d(128_000),
+        help="total context budget in est. tokens (default 128000)",
+    )
+    p.add_argument(
+        "--budgets", default=d(None), help="section overrides, e.g. 'retrieved=0.6,history=0.2'"
+    )
+    p.add_argument(
+        "--estimator",
+        default=d("auto"),
+        help="'auto' (tiktoken if installed, else heuristic), 'heuristic', 'tiktoken'",
+    )
+    p.add_argument(
+        "--flavor", default=d("auto"), help="'auto', 'openai', 'anthropic', 'langchain', 'generic'"
+    )
+    p.add_argument(
+        "--aggressive",
+        action="store_true",
+        default=d(False),
+        help="enable last-resort drop-oldest-unpinned strategy",
+    )
+    p.add_argument(
+        "--strict",
+        action="store_true",
+        default=d(False),
+        help="raise on surviving budget overflow instead of warning",
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="ctxfit",
         description="Drop-in context-window optimizer: fit any message list within budget.",
     )
-    p.add_argument(
-        "--budget",
-        type=int,
-        default=128_000,
-        help="total context budget in est. tokens (default 128000)",
-    )
-    p.add_argument(
-        "--budgets", default=None, help="section overrides, e.g. 'retrieved=0.6,history=0.2'"
-    )
-    p.add_argument(
-        "--estimator",
-        default="auto",
-        help="'auto' (tiktoken if installed, else heuristic), 'heuristic', 'tiktoken'",
-    )
-    p.add_argument(
-        "--flavor", default="auto", help="'auto', 'openai', 'anthropic', 'langchain', 'generic'"
-    )
-    p.add_argument(
-        "--aggressive", action="store_true", help="enable last-resort drop-oldest-unpinned strategy"
-    )
-    p.add_argument(
-        "--strict",
-        action="store_true",
-        help="raise on surviving budget overflow instead of warning",
-    )
+    p.add_argument("--version", action="version", version=f"ctxfit {__version__}")
+    _add_common(p)
+    common = argparse.ArgumentParser(add_help=False)
+    _add_common(common, suppress=True)
 
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    a = sub.add_parser("analyze", help="token breakdown by section; no changes made")
+    a = sub.add_parser("analyze", parents=[common], help="token breakdown by section; no changes made")
     a.add_argument("input", help="JSON file: array of messages")
     a.add_argument("--format", choices=("table", "json"), default="table")
     a.add_argument("--top", type=int, default=10, help="top-N consumers to list")
     a.set_defaults(func=cmd_analyze)
 
-    f = sub.add_parser("fit", help="compress the conversation to fit the budget")
+    f = sub.add_parser("fit", parents=[common], help="compress the conversation to fit the budget")
     f.add_argument("input", help="JSON file: array of messages")
     f.add_argument("--out", default=None, help="write fitted messages here (JSON)")
     f.add_argument("--report", default=None, help="write FitReport JSON here")
