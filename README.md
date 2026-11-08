@@ -5,8 +5,8 @@ compute, and every extra chunk makes the agent slower, more expensive, and
 *less accurate*. Fifty turns into a run you hit the limit — and each tool
 result sits uncompressed in context for the rest of the run.
 
-**ctxfit** is the standalone layer every agent team hand-rolls and nobody
-ships: structural context compression with budget enforcement. No LLM calls,
+**ctxfit** packages the layer agent teams usually hand-roll as a
+standalone library: structural context compression with budget enforcement. No LLM calls,
 no framework lock-in, deterministic.
 
 ```python
@@ -24,7 +24,7 @@ print(report.summary())
 Companion story with [ContextRouter](https://calasautomations.com):
 *"ContextRouter picks what goes in, ctxfit keeps it lean."*
 
-- PyPI: `ctxfit` · npm: `@decnutz/ctxfit`
+- PyPI: `ctxfit`
 
 ---
 
@@ -194,7 +194,7 @@ Pinned messages are never dropped; truncated only with explicit opt-in
 
 ```bash
 python -m venv .venv && .venv/bin/pip install -e ".[dev]"
-.venv/bin/python -m pytest          # 104 tests
+.venv/bin/python -m pytest
 .venv/bin/ruff check src tests
 .venv/bin/ruff format --check src tests
 ```
