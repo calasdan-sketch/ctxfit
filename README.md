@@ -183,7 +183,7 @@ Pinned messages are never dropped; truncated only with explicit opt-in
   non-uniform object arrays are left alone; table cells truncate at 120 chars
   (marked `…`); only applied when it actually saves tokens.
 - **Observation masking forgets old tool output.** The model sees only the size
-  and hash of masked results. JetBrains Research's paper "The Complexity Trap"
+  and hash of masked results. The paper "The Complexity Trap" (Lindenbauer et al., arXiv:2508.21433)
   reports that simple observation masking matched LLM summarization for
   software-engineering agents; that is the paper's finding on its benchmarks,
   not something ctxfit has measured.
