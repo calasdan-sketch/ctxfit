@@ -135,3 +135,24 @@ def top_consumers(
     ]
     scored.sort(key=lambda d: d["est_tokens"], reverse=True)  # type: ignore[arg-type]
     return scored[:n]
+
+
+def tokens_by_tool(
+    messages: Sequence[Message], estimator: TokenEstimator
+) -> list[dict[str, object]]:
+    """Est. tokens of tool_result messages grouped by tool name, descending.
+
+    Uses the result's ``name``, else the name of its paired tool_call.
+    """
+    call_names = {m.call_id: m.name for m in messages if m.kind == "tool_call" and m.call_id}
+    totals: dict[str, list[int]] = {}
+    for m in messages:
+        if m.kind != "tool_result":
+            continue
+        name = m.name or call_names.get(m.call_id) or "(unknown)"
+        row = totals.setdefault(name, [0, 0])
+        row[0] += estimator.count_message(m)
+        row[1] += 1
+    rows = [{"tool": k, "est_tokens": v[0], "results": v[1]} for k, v in totals.items()]
+    rows.sort(key=lambda d: d["est_tokens"], reverse=True)  # type: ignore[arg-type]
+    return rows

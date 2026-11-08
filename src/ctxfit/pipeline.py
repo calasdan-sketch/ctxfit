@@ -8,7 +8,13 @@ from typing import Any
 
 from .adapters import to_anthropic, to_lc_messages, to_openai
 from .budgets import Budget, BudgetLedger, BudgetOverflow, OverflowWarning
-from .estimate import TokenEstimator, count_by_section, get_estimator, top_consumers
+from .estimate import (
+    TokenEstimator,
+    count_by_section,
+    get_estimator,
+    tokens_by_tool,
+    top_consumers,
+)
 from .messages import Message, normalize, validate_pairing
 from .strategies import (
     AGGRESSIVE_STRATEGIES,
@@ -204,12 +210,14 @@ class FitPipeline:
             return to_lc_messages(fitted), report
         return [m.to_dict() for m in fitted], report
 
-    def analyze(self, raw: Sequence[Any], flavor: str = "auto", top_n: int = 10) -> dict[str, Any]:
+    def analyze(
+        self, raw: Sequence[Any], flavor: str = "auto", top_n: int = 10, by_tool: bool = False
+    ) -> dict[str, Any]:
         """Measure without modifying: section breakdown + top consumers."""
         messages = normalize(raw, flavor=flavor)
         usage = count_by_section(messages, self.estimator)
         ledger = BudgetLedger(budget=self.budget, usage_est=usage)
-        return {
+        info = {
             "estimator": getattr(self.estimator, "name", type(self.estimator).__name__),
             "total_budget": self.budget.total,
             "allowances": self.budget.allowances(),
@@ -220,6 +228,9 @@ class FitPipeline:
             "top_consumers": top_consumers(messages, self.estimator, n=top_n),
             "message_count": len(messages),
         }
+        if by_tool:
+            info["by_tool"] = tokens_by_tool(messages, self.estimator)
+        return info
 
 
 def fit(

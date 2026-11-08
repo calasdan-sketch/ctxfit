@@ -129,3 +129,36 @@ def test_version_flag(capsys):
         main(["--version"])
     assert exc.value.code == 0
     assert __version__ in capsys.readouterr().out
+
+
+def test_analyze_by_tool(tmp_path, capsys):
+    def call(cid, name):
+        return {"id": cid, "type": "function", "function": {"name": name, "arguments": "{}"}}
+
+    msgs = [
+        {"role": "user", "content": "go"},
+        {"role": "assistant", "content": None,
+         "tool_calls": [call("a1", "grep"), call("b1", "read"), call("c1", "ls")]},
+        {"role": "tool", "tool_call_id": "a1", "content": "g" * 400},
+        {"role": "tool", "tool_call_id": "b1", "content": "r" * 2000},
+        {"role": "tool", "tool_call_id": "c1", "content": "l" * 40},
+        {"role": "assistant", "content": None, "tool_calls": [call("b2", "read")]},
+        {"role": "tool", "tool_call_id": "b2", "content": "r" * 1000},
+    ]
+    p = tmp_path / "tools.json"
+    p.write_text(json.dumps(msgs), encoding="utf-8")
+    main(["analyze", str(p), "--by-tool", "--format", "json", "--top", "100"])
+    info = json.loads(capsys.readouterr().out)
+    per_msg = {}
+    for t in info["top_consumers"]:
+        if t["kind"] == "tool_result":
+            per_msg[t["index"]] = t["est_tokens"]
+    by_tool = info["by_tool"]
+    assert [row["tool"] for row in by_tool] == ["read", "grep", "ls"]
+    assert sum(r["est_tokens"] for r in by_tool) == sum(per_msg.values())
+    read = next(r for r in by_tool if r["tool"] == "read")
+    assert read["results"] == 2
+
+    main(["analyze", str(p), "--by-tool"])
+    out = capsys.readouterr().out
+    assert "by tool" in out and "read" in out

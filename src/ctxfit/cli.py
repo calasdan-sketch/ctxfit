@@ -47,7 +47,7 @@ def _build_pipeline(args: argparse.Namespace) -> FitPipeline:
 def cmd_analyze(args: argparse.Namespace) -> int:
     raw = _load(args.input)
     pipeline = _build_pipeline(args)
-    info = pipeline.analyze(raw, flavor=args.flavor, top_n=args.top)
+    info = pipeline.analyze(raw, flavor=args.flavor, top_n=args.top, by_tool=args.by_tool)
     if args.format == "json":
         print(json.dumps(info, indent=2))
     else:
@@ -77,6 +77,11 @@ def _print_table(info: dict[str, Any]) -> None:
             f"  #{t['index']:<4d} {t['est_tokens']:>8,}  {t['role']}/{t['kind']} "
             f"[{t['section']}]  {t['preview']}"
         )
+    if "by_tool" in info:
+        print()
+        print("est. tokens by tool (tool results):")
+        for row in info["by_tool"]:
+            print(f"  {row['est_tokens']:>8,}  {row['tool']}  ({row['results']} result(s))")
 
 
 def cmd_fit(args: argparse.Namespace) -> int:
@@ -161,6 +166,9 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("input", help="JSON file: array of messages")
     a.add_argument("--format", choices=("table", "json"), default="table")
     a.add_argument("--top", type=int, default=10, help="top-N consumers to list")
+    a.add_argument(
+        "--by-tool", action="store_true", help="also total est. tokens of tool results per tool"
+    )
     a.set_defaults(func=cmd_analyze)
 
     f = sub.add_parser("fit", parents=[common], help="compress the conversation to fit the budget")

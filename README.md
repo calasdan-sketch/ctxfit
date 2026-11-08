@@ -68,6 +68,8 @@ pip install "ctxfit[tiktoken]"
 # Breakdown without changing anything (exit 2 if over budget — CI-friendly)
 ctxfit analyze convo.json --budget 128000
 ctxfit analyze convo.json --format json --top 20
+# Which tools eat the context? (tool results grouped by tool name)
+ctxfit analyze convo.json --by-tool
 
 # Compress to fit, write fitted messages + report
 ctxfit fit convo.json --out fitted.json --report report.json --aggressive
