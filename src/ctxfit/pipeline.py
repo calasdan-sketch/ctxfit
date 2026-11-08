@@ -36,6 +36,9 @@ class FitReport:
     estimator_name: str = "heuristic"
     total_budget: int = 128_000
     aggressive: bool = False
+    # Index of the first message whose role/content differs from the input
+    # (None = nothing changed). Provider prompt caches are invalidated from here.
+    first_changed_index: int | None = None
 
     @property
     def total_before(self) -> int:
@@ -74,6 +77,13 @@ class FitReport:
                     f"  {sr.strategy}: −{sr.saved_tokens_est:,} est. tokens, "
                     f"{sr.messages_affected} message(s)"
                 )
+        i = self.first_changed_index
+        if i is None:
+            lines.append("prompt-cache prefix kept: all messages unchanged")
+        elif i == 0:
+            lines.append("prompt-cache prefix kept: none (message 0 changed)")
+        else:
+            lines.append(f"prompt-cache prefix kept: messages 0..{i - 1} unchanged")
         if self.warnings:
             lines.append("warnings:")
             for w in self.warnings:
@@ -98,6 +108,7 @@ class FitReport:
             "saved_est": self.saved_est,
             "savings_pct": round(self.savings_pct, 2),
             "over_budget": self.over_budget,
+            "first_changed_index": self.first_changed_index,
             "warnings": [str(w) for w in self.warnings],
             "strategies": [
                 {
@@ -109,6 +120,13 @@ class FitReport:
                 for sr in self.strategy_reports
             ],
         }
+
+
+def _first_changed(before: Sequence[Message], after: Sequence[Message]) -> int | None:
+    for i, (a, b) in enumerate(zip(before, after)):
+        if a.role != b.role or a.content != b.content:
+            return i
+    return None if len(before) == len(after) else min(len(before), len(after))
 
 
 class PairingBroken(Exception):
@@ -184,6 +202,7 @@ class FitPipeline:
             estimator_name=getattr(self.estimator, "name", type(self.estimator).__name__),
             total_budget=self.budget.total,
             aggressive=self.aggressive,
+            first_changed_index=_first_changed(messages, current),
         )
         return current, report
 

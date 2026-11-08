@@ -187,6 +187,11 @@ Pinned messages are never dropped; truncated only with explicit opt-in
   reports that simple observation masking matched LLM summarization for
   software-engineering agents; that is the paper's finding on its benchmarks,
   not something ctxfit has measured.
+- **Compression can cost prompt caching.** Provider prompt caches match on an
+  unchanged message prefix. Any change early in the list invalidates the cache
+  from that point, which may cost more than the tokens saved. The FitReport
+  shows `first_changed_index` and the summary prints
+  `prompt-cache prefix kept: messages 0..N unchanged` so you can check.
 - **Exact-match dedup only.** Near-duplicates are not merged — deliberate;
   fuzzy matching is unexplainable and risky.
 - **No LLM summarization, ever.** Structural compression only. (Subclass

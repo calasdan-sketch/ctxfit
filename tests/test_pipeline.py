@@ -237,3 +237,49 @@ def test_summary_no_hint_when_aggressive_already_on():
     raw = [{"role": "user", "content": "x" * 100_000}]
     _, report = fit(raw, total_budget=100, aggressive=True)
     assert "aggressive=True" not in report.summary()
+
+
+# --- prompt-cache prefix report ---
+
+
+def _prefix_msgs():
+    return [
+        Message(role="system", content="sys"),
+        Message(role="user", content="hello"),
+        Message(role="assistant", content="call", kind="tool_call", name="t", call_id="c1"),
+        Message(role="tool", content="small", kind="tool_result", name="t", call_id="c1"),
+        Message(role="user", content="next"),
+        Message(role="assistant", content="call", kind="tool_call", name="t", call_id="c2"),
+        Message(role="tool", content="BIG " * 3000, kind="tool_result", name="t", call_id="c2"),
+    ]
+
+
+def test_first_changed_index_truncating_last_tool_output():
+    from ctxfit.strategies import TruncateToolOutput
+
+    pipeline = FitPipeline(strategies=[TruncateToolOutput(when="always")], estimator="heuristic")
+    _, report = pipeline.fit_messages(_prefix_msgs())
+    assert report.first_changed_index == 6
+    assert "prompt-cache prefix kept: messages 0..5 unchanged" in report.summary()
+    assert report.to_dict()["first_changed_index"] == 6
+
+
+def test_first_changed_index_drop_message_one():
+    from ctxfit.strategies import Strategy
+
+    class DropSecond(Strategy):
+        name = "drop_second"
+
+        def _apply(self, messages, ctx, report):
+            return messages[:1] + messages[2:], report
+
+    pipeline = FitPipeline(strategies=[DropSecond(when="always")], estimator="heuristic")
+    _, report = pipeline.fit_messages(_prefix_msgs())
+    assert report.first_changed_index == 1
+
+
+def test_first_changed_index_noop_is_none():
+    pipeline = FitPipeline(strategies=[], estimator="heuristic")
+    _, report = pipeline.fit_messages(_prefix_msgs())
+    assert report.first_changed_index is None
+    assert "all messages unchanged" in report.summary()
