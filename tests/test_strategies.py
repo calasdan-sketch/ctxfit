@@ -295,3 +295,59 @@ def test_drop_oldest_unpinned_respects_pinned_pair():
     # pair with pinned partner must survive together
     assert any(m.call_id == "c1" and m.kind == KIND_TOOL_CALL for m in out)
     assert validate_pairing(out) == []
+
+
+# --- MaskOldToolOutputs ---
+
+
+def _tool_pairs(n, chars=400):
+    msgs = [Message(role="user", content="go")]
+    for i in range(n):
+        msgs.append(
+            Message(role="assistant", content='{"q": %d}' % i, kind=KIND_TOOL_CALL,
+                    name="search", call_id=f"c{i}")
+        )
+        msgs.append(
+            Message(role="tool", content=f"out{i} " + "x" * chars, kind=KIND_TOOL_RESULT,
+                    name="search", call_id=f"c{i}")
+        )
+    return msgs
+
+
+def test_mask_old_tool_outputs_keeps_last_n():
+    import copy
+
+    from ctxfit.strategies import MaskOldToolOutputs
+
+    msgs = _tool_pairs(6)
+    snapshot = copy.deepcopy(msgs)
+    out, rep = MaskOldToolOutputs(keep_last=2, when="always")(msgs, make_ctx(msgs))
+    results = [m for m in out if m.kind == KIND_TOOL_RESULT]
+    masked = [m for m in results if m.content.startswith("[ctxfit: tool output masked")]
+    assert len(masked) == 4
+    assert [m.content for m in results[-2:]] == [m.content for m in snapshot if m.kind == KIND_TOOL_RESULT][-2:]
+    assert "sha256:" in masked[0].content and "chars" in masked[0].content
+    assert [m.content for m in out if m.kind == KIND_TOOL_CALL] == [
+        m.content for m in snapshot if m.kind == KIND_TOOL_CALL
+    ]
+    assert validate_pairing(out) == []
+    assert msgs == snapshot  # input untouched
+    assert rep.messages_affected == 4 and rep.saved_tokens_est > 0
+
+
+def test_mask_old_tool_outputs_skips_pinned():
+    from ctxfit.strategies import MaskOldToolOutputs
+
+    msgs = _tool_pairs(4)
+    msgs[2] = Message(role="tool", content=msgs[2].content, kind=KIND_TOOL_RESULT,
+                      name="search", call_id="c0", pinned=True)
+    out, _ = MaskOldToolOutputs(keep_last=1, when="always")(msgs, make_ctx(msgs))
+    assert out[2].content == msgs[2].content
+    assert sum(m.content.startswith("[ctxfit: tool output masked") for m in out) == 2
+
+
+def test_aggressive_preset_masks_before_dropping():
+    from ctxfit.strategies import AGGRESSIVE_STRATEGIES, MaskOldToolOutputs
+
+    names = list(AGGRESSIVE_STRATEGIES)
+    assert names.index(MaskOldToolOutputs) == names.index(DropOldestUnpinned) - 1

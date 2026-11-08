@@ -15,6 +15,7 @@ Hard safety rules enforced here, not left to callers:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from collections.abc import Sequence
@@ -452,6 +453,54 @@ class SlidingWindow(Strategy):
         return messages, report
 
 
+class MaskOldToolOutputs(Strategy):
+    """Observation masking: replace the content of all but the last
+    ``keep_last`` tool results with a short marker (size + sha256 prefix).
+
+    The tool_call and the result message both stay, so pairs remain valid.
+    Pinned results are skipped. Only masks when the marker is shorter.
+    """
+
+    name = "mask_old_tool_outputs"
+    target_sections = ("retrieved", "history")
+
+    def __init__(self, keep_last: int = 3, **kw: Any) -> None:
+        super().__init__(**kw)
+        if keep_last < 0:
+            raise ValueError("keep_last must be >= 0")
+        self.keep_last = keep_last
+
+    def _apply(self, messages, ctx, report):
+        results = [i for i, m in enumerate(messages) if m.kind == KIND_TOOL_RESULT]
+        old = set(results[: max(len(results) - self.keep_last, 0)])
+        out: list[Message] = []
+        for i, m in enumerate(messages):
+            if i not in old or m.pinned or m.content.startswith(MARKER_PREFIX):
+                out.append(m)
+                continue
+            digest = hashlib.sha256(m.content.encode("utf-8")).hexdigest()[:12]
+            marker = _marker(
+                f"tool output masked, {len(m.content):,} chars, sha256:{digest}"
+            )
+            if len(marker) >= len(m.content):
+                out.append(m)
+                continue
+            saved = ctx.estimator.count(m.content) - ctx.estimator.count(marker)
+            out.append(
+                Message(
+                    role=m.role,
+                    content=marker,
+                    kind=m.kind,
+                    name=m.name,
+                    call_id=m.call_id,
+                    section=m.section,
+                    meta={**m.meta, "ctxfit_masked": True},
+                )
+            )
+            report.log(f"masked tool output #{i} ({len(m.content):,} chars)", saved)
+        return out, report
+
+
 class DropOldestUnpinned(Strategy):
     """Last-resort strategy (aggressive mode): drop oldest unpinned history
     messages one at a time until the total budget fits.
@@ -521,4 +570,4 @@ DEFAULT_STRATEGIES: Sequence[type] = (
     SlidingWindow,
 )
 
-AGGRESSIVE_STRATEGIES: Sequence[type] = DEFAULT_STRATEGIES + (DropOldestUnpinned,)
+AGGRESSIVE_STRATEGIES: Sequence[type] = DEFAULT_STRATEGIES + (MaskOldToolOutputs, DropOldestUnpinned)

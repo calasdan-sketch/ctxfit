@@ -36,6 +36,7 @@ print(report.summary())
 | `CompactJson` | JSON arrays → markdown tables; nested objects → flat key paths (only when it saves tokens) |
 | `TruncateToolOutput` | Oversized tool results → head + tail with an explicit omission marker |
 | `SlidingWindow` | Oldest turns dropped while history overflows (pinned + latest turn never dropped) |
+| `MaskOldToolOutputs` | Opt-in (and in the aggressive preset, before dropping): all but the last `keep_last` (default 3) tool results become `[ctxfit: tool output masked, N chars, sha256:…]`; the calls and pairs stay, pinned results are skipped |
 | `DropOldestUnpinned` | Aggressive-mode last resort: oldest-first dropping until the total fits |
 
 **Budget enforcement:** declare a total budget and per-section split —
@@ -179,6 +180,11 @@ Pinned messages are never dropped; truncated only with explicit opt-in
 - **JSON compaction is whole-message only** (no substring extraction);
   non-uniform object arrays are left alone; table cells truncate at 120 chars
   (marked `…`); only applied when it actually saves tokens.
+- **Observation masking forgets old tool output.** The model sees only the size
+  and hash of masked results. JetBrains Research's paper "The Complexity Trap"
+  reports that simple observation masking matched LLM summarization for
+  software-engineering agents; that is the paper's finding on its benchmarks,
+  not something ctxfit has measured.
 - **Exact-match dedup only.** Near-duplicates are not merged — deliberate;
   fuzzy matching is unexplainable and risky.
 - **No LLM summarization, ever.** Structural compression only. (Subclass
