@@ -21,8 +21,6 @@ print(report.summary())
 #   within budget ✓
 ```
 
-Companion story with [ContextRouter](https://calasautomations.com):
-*"ContextRouter picks what goes in, ctxfit keeps it lean."*
 
 - PyPI: `ctxfit`
 
