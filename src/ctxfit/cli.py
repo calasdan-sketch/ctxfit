@@ -8,8 +8,8 @@ import sys
 from typing import Any
 
 from . import __version__
-from .budgets import Budget
-from .pipeline import FitPipeline
+from .budgets import Budget, BudgetOverflow
+from .pipeline import FitPipeline, PairingBroken
 
 
 def _load(path: str) -> list[Any]:
@@ -220,7 +220,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    a = sub.add_parser("analyze", parents=[common], help="token breakdown by section; no changes made")
+    a = sub.add_parser(
+        "analyze", parents=[common], help="token breakdown by section; no changes made"
+    )
     a.add_argument("input", help="JSON file: array of messages ('-' = stdin)")
     a.add_argument("--format", choices=("table", "json"), default="table")
     a.add_argument("--top", type=int, default=10, help="top-N consumers to list")
@@ -256,7 +258,7 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return args.func(args)
-    except (ValueError, FileNotFoundError, ImportError) as exc:
+    except (ValueError, TypeError, OSError, ImportError, BudgetOverflow, PairingBroken) as exc:
         print(f"ctxfit: error: {exc}", file=sys.stderr)
         return 1
 

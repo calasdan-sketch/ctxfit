@@ -479,9 +479,7 @@ class MaskOldToolOutputs(Strategy):
                 out.append(m)
                 continue
             digest = hashlib.sha256(m.content.encode("utf-8")).hexdigest()[:12]
-            marker = _marker(
-                f"tool output masked, {len(m.content):,} chars, sha256:{digest}"
-            )
+            marker = _marker(f"tool output masked, {len(m.content):,} chars, sha256:{digest}")
             if len(marker) >= len(m.content):
                 out.append(m)
                 continue
@@ -570,4 +568,7 @@ DEFAULT_STRATEGIES: Sequence[type] = (
     SlidingWindow,
 )
 
-AGGRESSIVE_STRATEGIES: Sequence[type] = DEFAULT_STRATEGIES + (MaskOldToolOutputs, DropOldestUnpinned)
+AGGRESSIVE_STRATEGIES: Sequence[type] = DEFAULT_STRATEGIES + (
+    MaskOldToolOutputs,
+    DropOldestUnpinned,
+)

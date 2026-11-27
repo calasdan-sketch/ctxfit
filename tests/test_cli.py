@@ -104,7 +104,9 @@ def test_flags_work_after_subcommand(convo_file, capsys):
 
 
 def test_top_level_flag_not_clobbered_by_subparser_default(convo_file, capsys):
-    main(["--budget", "1000", "--estimator", "heuristic", "analyze", convo_file, "--format", "json"])
+    main(
+        ["--budget", "1000", "--estimator", "heuristic", "analyze", convo_file, "--format", "json"]
+    )
     info = json.loads(capsys.readouterr().out)
     assert info["total_budget"] == 1000
 
@@ -115,7 +117,15 @@ def test_readme_cli_examples_run(convo_file, tmp_path, capsys):
         ["analyze", convo_file, "--budget", "128000"],
         ["analyze", convo_file, "--format", "json", "--top", "20"],
         ["fit", convo_file, "--out", out, "--report", rep, "--aggressive"],
-        ["--budget", "64000", "--budgets", "retrieved=0.6,history=0.2", "--strict", "fit", convo_file],
+        [
+            "--budget",
+            "64000",
+            "--budgets",
+            "retrieved=0.6,history=0.2",
+            "--strict",
+            "fit",
+            convo_file,
+        ],
         ["estimate", "some text"],
     ]
     for argv in examples:
@@ -137,8 +147,11 @@ def test_analyze_by_tool(tmp_path, capsys):
 
     msgs = [
         {"role": "user", "content": "go"},
-        {"role": "assistant", "content": None,
-         "tool_calls": [call("a1", "grep"), call("b1", "read"), call("c1", "ls")]},
+        {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [call("a1", "grep"), call("b1", "read"), call("c1", "ls")],
+        },
         {"role": "tool", "tool_call_id": "a1", "content": "g" * 400},
         {"role": "tool", "tool_call_id": "b1", "content": "r" * 2000},
         {"role": "tool", "tool_call_id": "c1", "content": "l" * 40},
@@ -168,7 +181,9 @@ def test_python_dash_m_runs(tmp_path):
     import subprocess
     import sys
 
-    r = subprocess.run([sys.executable, "-m", "ctxfit", "--version"], capture_output=True, text=True)
+    r = subprocess.run(
+        [sys.executable, "-m", "ctxfit", "--version"], capture_output=True, text=True
+    )
     assert r.returncode == 0 and "ctxfit" in r.stdout
 
 
