@@ -65,6 +65,11 @@ pip install "ctxfit[tiktoken]"
 ## CLI
 
 ```bash
+# No file yet? See it work on a built-in synthetic sample (not your data)
+ctxfit demo
+cat convo.json | ctxfit analyze -        # '-' reads the JSON from stdin
+python -m ctxfit --version               # also works without the console script
+
 # Breakdown without changing anything (exit 2 if over budget — CI-friendly)
 ctxfit analyze convo.json --budget 128000
 ctxfit analyze convo.json --format json --top 20

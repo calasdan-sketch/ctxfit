@@ -162,3 +162,48 @@ def test_analyze_by_tool(tmp_path, capsys):
     main(["analyze", str(p), "--by-tool"])
     out = capsys.readouterr().out
     assert "by tool" in out and "read" in out
+
+
+def test_python_dash_m_runs(tmp_path):
+    import subprocess
+    import sys
+
+    r = subprocess.run([sys.executable, "-m", "ctxfit", "--version"], capture_output=True, text=True)
+    assert r.returncode == 0 and "ctxfit" in r.stdout
+
+
+def test_demo_shows_savings_without_any_file(capsys):
+    rc = main(["demo"])
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "est. tokens" in out and "demo" in out.lower()
+    assert "-" in out  # a reduction line
+
+
+def test_input_from_stdin(monkeypatch, capsys):
+    import io
+
+    monkeypatch.setattr("sys.stdin", io.StringIO('[{"role":"user","content":"hi"}]'))
+    rc = main(["analyze", "-", "--format", "json"])
+    assert rc == 0
+    assert json.loads(capsys.readouterr().out)["message_count"] == 1
+
+
+def test_bom_file_is_accepted(tmp_path, capsys):
+    p = tmp_path / "bom.json"
+    p.write_bytes(b"\xef\xbb\xbf" + b'[{"role":"user","content":"hi"}]')  # PowerShell '>' output
+    assert main(["analyze", str(p), "--format", "json"]) == 0
+
+
+def test_missing_file_is_a_plain_error(capsys):
+    rc = main(["analyze", "no-such-file.json"])
+    err = capsys.readouterr().err
+    assert rc == 1 and "no-such-file.json" in err and "Traceback" not in err
+
+
+def test_bad_json_names_the_file(tmp_path, capsys):
+    p = tmp_path / "bad.json"
+    p.write_text("{not json", encoding="utf-8")
+    rc = main(["analyze", str(p)])
+    err = capsys.readouterr().err
+    assert rc == 1 and "bad.json" in err

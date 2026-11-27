@@ -13,8 +13,20 @@ from .pipeline import FitPipeline
 
 
 def _load(path: str) -> list[Any]:
-    with open(path, encoding="utf-8") as fh:
-        data = json.load(fh)
+    """Read messages from a JSON file, or from stdin when path is '-'."""
+    try:
+        if path == "-":
+            data = json.loads(sys.stdin.read())
+        else:
+            # utf-8-sig: PowerShell's '>' writes a BOM that plain utf-8 rejects.
+            with open(path, encoding="utf-8-sig") as fh:
+                data = json.load(fh)
+    except FileNotFoundError:
+        raise ValueError(f"{path}: file not found") from None
+    except UnicodeDecodeError:
+        raise ValueError(f"{path}: not UTF-8 text (re-save it as UTF-8 JSON)") from None
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{path}: not valid JSON ({exc})") from None
     if isinstance(data, dict) and "messages" in data:
         data = data["messages"]
     if not isinstance(data, list):
@@ -100,6 +112,45 @@ def cmd_fit(args: argparse.Namespace) -> int:
     return 2 if report.over_budget else 0
 
 
+def _demo_messages() -> list[dict[str, Any]]:
+    """A synthetic tool-heavy agent run: big repeated search output plus old tool results."""
+    rows = [{"id": i, "name": f"item-{i}", "status": "ok", "score": i * 3} for i in range(300)]
+    big_json = json.dumps(rows)
+    log = "\n".join(f"line {i}: processing step finished without errors" for i in range(1500))
+    msgs: list[dict[str, Any]] = [
+        {"role": "system", "content": "You are a careful ops agent."},
+        {"role": "user", "content": "Audit the records and report problems."},
+    ]
+    for n, payload in enumerate([big_json, log, big_json, log, big_json]):
+        cid = f"call_{n}"
+        msgs.append(
+            {
+                "role": "assistant",
+                "content": None,
+                "tool_calls": [
+                    {
+                        "id": cid,
+                        "type": "function",
+                        "function": {"name": "fetch", "arguments": json.dumps({"n": n})},
+                    }
+                ],
+            }
+        )
+        msgs.append({"role": "tool", "tool_call_id": cid, "content": payload})
+    msgs.append({"role": "user", "content": "Summarize what you found."})
+    return msgs
+
+
+def cmd_demo(args: argparse.Namespace) -> int:
+    """Compress a built-in sample so a first run shows a result with no input file."""
+    print("ctxfit demo: a synthetic 5-tool-call agent run, squeezed into a 6,000-token budget.\n")
+    pipeline = FitPipeline(estimator=args.estimator, budget=Budget(total=6_000), aggressive=True)
+    _, report = pipeline.fit(_demo_messages(), flavor="openai")
+    print(report.summary())
+    print("\nNext: ctxfit analyze your-convo.json   (JSON array of messages; '-' reads stdin)")
+    return 0
+
+
 def cmd_estimate(args: argparse.Namespace) -> int:
     from .estimate import get_estimator
 
@@ -163,7 +214,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="cmd", required=True)
 
     a = sub.add_parser("analyze", parents=[common], help="token breakdown by section; no changes made")
-    a.add_argument("input", help="JSON file: array of messages")
+    a.add_argument("input", help="JSON file: array of messages ('-' = stdin)")
     a.add_argument("--format", choices=("table", "json"), default="table")
     a.add_argument("--top", type=int, default=10, help="top-N consumers to list")
     a.add_argument(
@@ -172,10 +223,14 @@ def build_parser() -> argparse.ArgumentParser:
     a.set_defaults(func=cmd_analyze)
 
     f = sub.add_parser("fit", parents=[common], help="compress the conversation to fit the budget")
-    f.add_argument("input", help="JSON file: array of messages")
+    f.add_argument("input", help="JSON file: array of messages ('-' = stdin)")
     f.add_argument("--out", default=None, help="write fitted messages here (JSON)")
     f.add_argument("--report", default=None, help="write FitReport JSON here")
     f.set_defaults(func=cmd_fit)
+
+    d = sub.add_parser("demo", help="see ctxfit work on a built-in sample (no file needed)")
+    d.add_argument("--estimator", default="auto", help="'auto', 'heuristic', 'tiktoken'")
+    d.set_defaults(func=cmd_demo)
 
     e = sub.add_parser("estimate", help="quick token estimate for text")
     e.add_argument("text", nargs="?", default="", help="text to estimate")
