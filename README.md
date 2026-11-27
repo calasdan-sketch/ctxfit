@@ -1,30 +1,56 @@
-# ctxfit — drop-in context-window optimizer for any agent loop
+<!-- Image URLs are absolute on purpose: GitHub resolves relative paths, PyPI does not. -->
+![ctxfit: Fit any agent's context into its token budget.](https://raw.githubusercontent.com/calasdan-sketch/ctxfit/main/docs/brand/ctxfit-banner.png)
+
+**Fit an agent's message list into its token budget by structural compression: no LLM calls, no framework lock-in, same answer every run.**
+
+```bash
+pip install ctxfit && ctxfit demo
+```
+
+Needs Python 3.10 or newer. `demo` runs on a built-in synthetic sample, not your data. Real output:
+
+```text
+ctxfit demo: a synthetic 5-tool-call agent run, squeezed into a 6,000-token budget.
+
+est. tokens: 51,765 → 1,126 (−97.8%) [heuristic]
+  system            11 →        11
+  retrieved     51,699 →     1,060
+  history           55 →        55
+  deduplicate: −28,113 est. tokens, 3 message(s)
+  compact_json: −4,304 est. tokens, 1 message(s)
+  truncate_tool_output: −18,222 est. tokens, 1 message(s)
+prompt-cache prefix kept: messages 0..2 unchanged
+within budget ✓
+
+Next: ctxfit analyze your-convo.json   (JSON array of messages; '-' reads stdin)
+```
+
+- **Shrinks the biggest waste first.** Exact-duplicate messages, bulky JSON and oversized tool output are cut down; pinned messages and tool-call arguments are never touched.
+- **Enforces a budget.** Declare a total and a per-section split. Overruns become warnings, or errors with `strict=True`.
+- **Shows its work.** Every figure is an estimate and says so, and the report lists savings per strategy.
+
+![PyPI](https://img.shields.io/pypi/v/ctxfit)
+![License](https://img.shields.io/badge/license-MIT-blue)
+![Python](https://img.shields.io/pypi/pyversions/ctxfit)
+
+---
+
+## Why
 
 Attention cost scales quadratically: doubling context roughly quadruples
 compute, and every extra chunk makes the agent slower, more expensive, and
-*less accurate*. Fifty turns into a run you hit the limit — and each tool
-result sits uncompressed in context for the rest of the run.
-
-**ctxfit** packages the layer agent teams usually hand-roll as a
-standalone library: structural context compression with budget enforcement. No LLM calls,
-no framework lock-in, deterministic.
+*less accurate*. Fifty turns into a run you hit the limit, and each tool
+result sits uncompressed in context for the rest of the run. ctxfit packages
+the layer agent teams usually hand-roll as a standalone library. Read
+[Limitations](#limitations-read-before-trusting-it-blindly) before relying on it.
 
 ```python
 import ctxfit
 
 fitted, report = ctxfit.fit(messages, total_budget=128_000)
 print(report.summary())
-# est. tokens: 96,400 → 41,150 (−57.3%) [heuristic]
-#   retrieved   71,200 →   18,400
-#   history     24,100 →   21,650
-#   truncate_tool_output: −52,800 est. tokens, 3 message(s)
-#   within budget ✓
 ```
 
-
-- PyPI: `ctxfit`
-
----
 
 ## What it does
 
@@ -176,6 +202,8 @@ Pinned messages are never dropped; truncated only with explicit opt-in
 
 ## Limitations (read before trusting it blindly)
 
+Limits up front, in plain words:
+
 - **Estimates, not tokens.** The heuristic is roughly ±25% on mixed prose/code
   and worse on CJK/emoji-heavy text. **Budget 80–90% of your model's true
   window** as a safety margin. tiktoken (optional) narrows the error but no
@@ -218,6 +246,11 @@ python -m venv .venv && .venv/bin/pip install -e ".[dev]"
 .venv/bin/ruff check src tests
 .venv/bin/ruff format --check src tests
 ```
+
+## Links
+
+- [Changelog](https://github.com/calasdan-sketch/ctxfit/blob/main/CHANGELOG.md)
+- [Report a problem](https://github.com/calasdan-sketch/ctxfit/issues)
 
 ## License
 

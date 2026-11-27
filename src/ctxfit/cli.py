@@ -205,6 +205,13 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="ctxfit",
         description="Drop-in context-window optimizer: fit any message list within budget.",
+        epilog=(
+            "examples:\n"
+            "  ctxfit demo                            see it work, no file needed\n"
+            "  ctxfit analyze convo.json --budget 128000   breakdown, exit 2 if over budget\n"
+            "  ctxfit fit convo.json --out fitted.json     compress to fit"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     p.add_argument("--version", action="version", version=f"ctxfit {__version__}")
     _add_common(p)
