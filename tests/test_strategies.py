@@ -304,7 +304,7 @@ def _tool_pairs(n, chars=400):
     msgs = [Message(role="user", content="go")]
     for i in range(n):
         msgs.append(
-            Message(role="assistant", content='{"q": %d}' % i, kind=KIND_TOOL_CALL,
+            Message(role="assistant", content=f'{{"q": {i}}}', kind=KIND_TOOL_CALL,
                     name="search", call_id=f"c{i}")
         )
         msgs.append(

@@ -1,5 +1,5 @@
 <!-- Image URLs are absolute on purpose: GitHub resolves relative paths, PyPI does not. -->
-![ctxfit: Fit any agent's context into its token budget.](https://raw.githubusercontent.com/calasdan-sketch/ctxfit/main/docs/brand/ctxfit-banner.png)
+![ctxfit: Fit any agent's context into its token budget.](https://raw.githubusercontent.com/calasdan-sketch/ctxfit/master/docs/brand/ctxfit-banner.png)
 
 **Fit an agent's message list into its token budget by structural compression: no LLM calls, no framework lock-in, same answer every run.**
 
@@ -249,7 +249,7 @@ python -m venv .venv && .venv/bin/pip install -e ".[dev]"
 
 ## Links
 
-- [Changelog](https://github.com/calasdan-sketch/ctxfit/blob/main/CHANGELOG.md)
+- [Changelog](https://github.com/calasdan-sketch/ctxfit/blob/master/CHANGELOG.md)
 - [Report a problem](https://github.com/calasdan-sketch/ctxfit/issues)
 
 ## License

@@ -33,7 +33,7 @@ ctxfit = "ctxfit.cli:main"
 Homepage = "https://calasautomations.com"
 Repository = "https://github.com/calasdan-sketch/ctxfit"
 Issues = "https://github.com/calasdan-sketch/ctxfit/issues"
-Changelog = "https://github.com/calasdan-sketch/ctxfit/blob/main/CHANGELOG.md"
+Changelog = "https://github.com/calasdan-sketch/ctxfit/blob/master/CHANGELOG.md"
 
 [tool.setuptools.packages.find]
 where = ["src"]
