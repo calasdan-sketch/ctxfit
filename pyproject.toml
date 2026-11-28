@@ -9,7 +9,7 @@ description = "Fit an AI agent's messages into its token budget with determinist
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "Calas Automations Inc.", email = "calasdan-sketch@users.noreply.github.com" }]
+authors = [{ name = "Calas Automations Inc.", email = "office@calasautomations.com" }]
 keywords = ["llm", "agents", "context-window", "token-optimization", "prompt-engineering"]
 classifiers = [
     "Development Status :: 3 - Alpha",
